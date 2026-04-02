@@ -1,0 +1,210 @@
+// apps/api/prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  password      String
+  avatar        String?
+  role          Role      @default(USER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  progress      UserProgress[]
+  roadmaps      UserRoadmap[]
+  achievements  UserAchievement[]
+  reviews       VideoReview[]
+  
+  // للمجتمع
+  discussions   Discussion[]
+  comments      Comment[]
+}
+
+model Technology {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  category    Category
+  difficulty  Difficulty
+  description String?
+  image       String?
+  order       Int      @default(0)
+  
+  videos      Video[]
+  learningPaths LearningPath[]
+  userRoadmaps UserRoadmap[]
+}
+
+model LearningPath {
+  id          String   @id @default(cuid())
+  technologyId String
+  technology  Technology @relation(fields: [technologyId], references: [id], onDelete: Cascade)
+  step        Int
+  title       String
+  description String?
+  duration    Int?
+  
+  videos      Video[]
+}
+
+model Video {
+  id          String   @id @default(cuid())
+  youtubeId   String   @unique
+  title       String
+  description String?
+  duration    Int
+  thumbnail   String?
+  url         String
+  views       Int      @default(0)
+  
+  technologyId String?
+  technology   Technology? @relation(fields: [technologyId], references: [id])
+  learningPathId String?
+  learningPath   LearningPath? @relation(fields: [learningPathId], references: [id])
+  
+  progress    UserProgress[]
+  reviews     VideoReview[]
+}
+
+model UserProgress {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videoId   String
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  completed Boolean  @default(false)
+  completedAt DateTime?
+  watchedAt DateTime? @default(now())
+  
+  @@unique([userId, videoId])
+}
+
+model UserRoadmap {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  technologyId String
+  technology   Technology @relation(fields: [technologyId], references: [id], onDelete: Cascade)
+  currentStep Int        @default(0)
+  status      RoadmapStatus @default(ACTIVE)
+  startedAt   DateTime   @default(now())
+  completedAt DateTime?
+  
+  @@unique([userId, technologyId])
+}
+
+model UserAchievement {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  earnedAt      DateTime  @default(now())
+  
+  @@unique([userId, achievementId])
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String
+  icon        String
+  points      Int
+  condition   Json
+  
+  userAchievements UserAchievement[]
+}
+
+model VideoReview {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videoId   String
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+  
+  @@unique([userId, videoId])
+}
+
+// ============ Community Models ============
+model Discussion {
+  id        String   @id @default(cuid())
+  title     String
+  content   String?
+  category  String
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  replies   Int      @default(0)
+  likes     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  comments  Comment[]
+}
+
+model Comment {
+  id           String   @id @default(cuid())
+  content      String
+  discussionId String
+  discussion   Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  authorId     String
+  author       User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  likes        Int        @default(0)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+enum Role {
+  USER
+  ADMIN
+  MODERATOR
+}
+
+enum Category {
+  FRONTEND
+  BACKEND
+  MOBILE
+  DEVOPS
+  AI_ML
+  GAME_DEV
+  DATABASE
+  CLOUD
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum RoadmapStatus {
+  ACTIVE
+  COMPLETED
+  PAUSED
+  DROPPED
+}
+
+
+model Roadmap {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  category    String   // frontend, backend, devops, etc.
+  difficulty  String
+  estimatedTime String
+  order       Int
+  items       Json     // array of items to learn
+  icon        String?  // icon name
+  color       String?  // gradient color
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
